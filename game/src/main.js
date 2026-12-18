@@ -1,6 +1,6 @@
 // Cinderthrone — a 120-card roguelike deckbuilder.
 // 8 heroes · 120 cards · 40 relics · branching map · boss intents.
-import { CARDS, HEROES, RELICS, ENEMIES, EVENTS, SCHOOLS, cardByName } from './data.js';
+import { CARDS, HEROES, RELICS, ENEMIES, EVENTS, SCHOOLS, POTIONS, potionByName, cardByName } from './data.js';
 
 const app = document.getElementById('app');
 const statusEl = document.getElementById('status');
@@ -38,7 +38,7 @@ function newRun(hero) {
     screen: 'map', hero, hp: hero.hp + 6, maxhp: hero.hp + 6,
     gold: hero.id === 'gambler' ? 180 : 100,
     deck: hero.deck.map(name => ({ name, up: false })),
-    relics: [], floor: 0, map: genMap(), pos: null, done: new Set(),
+    relics: [], potions: [pick(POTIONS).name], floor: 0, map: genMap(), pos: null, done: new Set(),
     kills: 0, battles: 0, cardsPlayed: 0, goldEarned: 0, phoenixUsed: false,
     battle: null, reward: null, shop: null, event: null, log: [],
   };
@@ -90,6 +90,27 @@ function gainRelic(name) {
   if (fx.healPickup) S.hp = Math.min(S.maxhp, S.hp + fx.healPickup);
   if (fx.goldPickup) { S.gold += fx.goldPickup; S.goldEarned += fx.goldPickup; }
   log(`Relic gained: <b>${name}</b> — ${relicByName[name].text}`);
+}
+function gainPotion(name) {
+  if (S.potions.length >= 3) { log('Potion belt full — potion left behind.'); return false; }
+  S.potions.push(name); log(`Potion gained: <b>${name}</b>.`); return true;
+}
+function usePotion(i) {
+  const B = S.battle, name = S.potions[i];
+  if (!B || !name || B.busy) return;
+  S.potions.splice(i, 1);
+  const fx = potionByName[name].fx;
+  if (fx.aoeDmg) for (const e of B.enemies) if (e.hp > 0) damageEnemy(e, fx.aoeDmg);
+  if (fx.aoePoison) for (const e of B.enemies) if (e.hp > 0) e.poison += fx.aoePoison;
+  if (fx.block) B.block += fx.block;
+  if (fx.draw) drawCards(fx.draw);
+  if (fx.energy) B.energy += fx.energy;
+  if (fx.str) B.str += fx.str;
+  if (fx.thorns) B.thorns += fx.thorns;
+  if (fx.heal) S.hp = Math.min(S.maxhp, S.hp + fx.heal);
+  log(`You drink <b>${name}</b>.`); sfx.gold();
+  if (B.enemies.every(e => e.hp <= 0)) return winBattle();
+  render();
 }
 function randomRelic() {
   const pool = RELICS.filter(r => !S.relics.includes(r.name));
@@ -221,6 +242,10 @@ function damageEnemy(e, raw) {
   let dmg = Math.round(raw * (e.vuln ? 1.5 : 1));
   const blocked = Math.min(e.block, dmg); e.block -= blocked; dmg -= blocked;
   e.hp -= dmg; e.flash = dmg + blocked;
+  if (e.def.tier === 'boss' && !e.enraged && e.hp > 0 && e.hp <= e.maxhp / 2) {
+    e.enraged = true; e.str += 3;
+    log('<b>The Usurper ENRAGES</b> — the throne itself burns (+3 Strength)!');
+  }
   if (e.hp <= 0 && !e.counted) {
     e.counted = true; S.kills++;
     log(`<b>${e.name}</b> crumbles to ash!`);
@@ -340,7 +365,9 @@ function winBattle() {
   S.gold += gold; S.goldEarned += gold; sfx.gold();
   const relic = B.type === 'elite' ? randomRelic() : null;
   if (relic) gainRelic(relic);
-  S.reward = { gold, relic, choices: rollCardChoices(3 + rfx('extraChoice')) };
+  const potion = rng() < .45 ? pick(POTIONS).name : null;
+  if (potion) gainPotion(potion);
+  S.reward = { gold, relic, potion, choices: rollCardChoices(3 + rfx('extraChoice')) };
   S.screen = 'reward'; render();
 }
 
@@ -356,6 +383,7 @@ function enterNode(id) {
       cards: rollCardChoices(4).map(name => ({ name, price: price(cardByName[name].rarity), sold: false })),
       relics: [randomRelic(), randomRelic()].filter(Boolean).map(name => ({ name, price: Math.round(140 * disc), sold: false })),
       removePrice: Math.round(75 * disc), removed: false,
+      potion: { name: pick(POTIONS).name, price: Math.round(45 * disc), sold: false },
     };
     S.screen = 'shop';
   } else if (node.type === 'rest') { S.screen = 'rest'; }
@@ -371,6 +399,8 @@ function applyEventFx(fx) {
   if (fx.maxHp) { S.maxhp += fx.maxHp; S.hp += fx.maxHp; msgs.push(`+${fx.maxHp} Max HP.`); }
   if (fx.relic) { const r = randomRelic(); if (r) { gainRelic(r); msgs.push(`Relic: ${r}.`); } }
   if (fx.rareCard) { const c = pick(CARDS.filter(x => x.rarity === 'rare')); S.deck.push({ name: c.name, up: false }); msgs.push(`Card gained: ${c.name}.`); }
+  if (fx.potion) for (let k = 0; k < fx.potion; k++) { const p = pick(POTIONS).name; if (gainPotion(p)) msgs.push(`Potion: ${p}.`); }
+  if (fx.gambleHurt && rng() < .5) { S.hp -= fx.gambleHurt; msgs.push(`It wakes! -${fx.gambleHurt} HP.`); }
   if (fx.removeCard && S.deck.length > 5) { const i = ri(0, S.deck.length - 1); msgs.push(`Removed ${S.deck[i].name}.`); S.deck.splice(i, 1); }
   if (fx.upgradeCard) for (let k = 0; k < fx.upgradeCard; k++) {
     const pool = S.deck.filter(c => !c.up);
@@ -421,7 +451,7 @@ function badges(e) {
 function renderBattle() {
   const B = S.battle;
   const enemies = B.enemies.map((e, i) => `
-    <div class="enemy ${e.def.tier === 'boss' ? 'boss' : ''} ${e.hp <= 0 ? 'dead' : ''} ${B.selected >= 0 && e.hp > 0 ? 'targetable' : ''}"
+    <div class="enemy ${e.def.tier === 'boss' ? 'boss' : ''} ${e.hp <= 0 ? 'dead' : ''} ${e.flash ? 'hit' : ''} ${B.selected >= 0 && e.hp > 0 ? 'targetable' : ''}"
          data-act="target" data-i="${i}">
       ${e.flash ? `<span class="floatnum">-${e.flash}</span>` : ''}
       <div class="intent ${e.intent && e.intent.k === 'def' ? 'def' : e.intent && e.intent.k === 'buff' ? 'buff' : ''}">${e.hp > 0 ? intentText(e) : '☠'}</div>
@@ -451,6 +481,12 @@ function renderBattle() {
         <div><h3>${S.hero.name}</h3><div class="badges" style="justify-content:flex-start">${pBadges || '<span class="badge">Turn ' + B.turn + '</span>'}</div></div>
       </div>
       <div class="log">${S.log.slice(-2).map(m => `<div>${m}</div>`).join('')}</div>
+      <div class="potions" title="Potion belt (click to drink)">
+        ${[0,1,2].map(i => S.potions[i]
+          ? `<button class="potion" data-act="usepotion" data-i="${i}" style="--pc:${potionByName[S.potions[i]].color}" title="${S.potions[i]} — ${potionByName[S.potions[i]].text}">${potionByName[S.potions[i]].glyph}</button>`
+          : '<span class="potion empty">·</span>').join('')}
+        <small>potions</small>
+      </div>
     </div>
     <div class="handrow">
       <div class="pile"><div class="stack">♠</div>Draw<br><b>${B.drawPile.length}</b></div>
@@ -468,7 +504,7 @@ function renderTitle() {
     <div class="features">
       <span class="feature"><b>120</b> cards</span><span class="feature"><b>8</b> heroes</span>
       <span class="feature"><b>40</b> relics</span><span class="feature"><b>11</b> floors, branching map</span>
-      <span class="feature">Boss <b>intent</b> telegraphs</span>
+      <span class="feature"><b>8</b> potions</span><span class="feature">Boss <b>intent</b> telegraphs</span>
     </div>
     <h2 class="head">Choose your hero</h2>
     <div class="heroes">${HEROES.map((h, i) => `
@@ -479,7 +515,8 @@ function renderTitle() {
         <div class="passive">${h.passive}</div>
       </div>`).join('')}
     </div>
-    <p style="margin-top:20px;color:var(--muted)">Click cards to play them · <span class="kbd">1</span>–<span class="kbd">9</span> play by position · <span class="kbd">Space</span> ends turn · <span class="kbd">D</span> views deck</p>
+    <p style="margin-top:14px;color:var(--muted)">Click cards to play them · <span class="kbd">1</span>–<span class="kbd">9</span> play by position · <span class="kbd">Space</span> ends turn · <span class="kbd">D</span> views deck
+    &nbsp;<button class="iconbtn" data-act="library">Browse all 120 cards</button></p>
   </div>`;
 }
 function renderMap() {
@@ -498,7 +535,7 @@ function renderMap() {
 function renderReward() {
   const r = S.reward;
   return `${topbar()}<div class="screen">
-    <h2 class="head">Victory! +${r.gold} gold${r.relic ? ` · Relic: ${r.relic}` : ''}</h2>
+    <h2 class="head">Victory! +${r.gold} gold${r.relic ? ` · Relic: ${r.relic}` : ''}${r.potion ? ` · Potion: ${r.potion}` : ''}</h2>
     <p style="font-size:18px;margin-bottom:18px">Choose a card to add to your deck (${S.deck.length} cards), or skip.</p>
     <div class="row">${r.choices.map((name, i) => cardHTML({ name, up: false }, { big: true, act: 'reward', i })).join('')}</div>
     <button class="bigbtn" style="margin-top:26px" data-act="skipreward">Skip card ▸</button>
@@ -515,6 +552,8 @@ function renderShop() {
     <div class="row" style="margin-top:22px">
       ${sh.relics.map((r, i) => `<button class="choice" data-act="buyrelic" data-i="${i}" ${r.sold || S.gold < r.price ? 'disabled' : ''}>
         ${relicByName[r.name].glyph} <b>${r.name}</b> — ${relicByName[r.name].text}<br><span style="color:var(--gold2)">${r.sold ? 'SOLD' : '♦ ' + r.price + ' gold'}</span></button>`).join('')}
+      <button class="choice" data-act="buypotion" ${sh.potion.sold || S.gold < sh.potion.price || S.potions.length >= 3 ? 'disabled' : ''}>
+        ${potionByName[sh.potion.name].glyph} <b>${sh.potion.name}</b> — ${potionByName[sh.potion.name].text}<br><span style="color:var(--gold2)">${sh.potion.sold ? 'SOLD' : '♦ ' + sh.potion.price + ' gold'}</span></button>
       <button class="choice" data-act="removecard" ${sh.removed || S.gold < sh.removePrice ? 'disabled' : ''}>
         ✂ Card removal service — remove a card from your deck<br><span style="color:var(--gold2)">${sh.removed ? 'USED' : '♦ ' + sh.removePrice + ' gold'}</span></button>
     </div>
@@ -581,6 +620,11 @@ function render() {
       <h2 class="head">Your deck (${S.deck.length} cards)</h2>
       <div class="deckgrid">${[...S.deck].sort((a, b) => a.name.localeCompare(b.name)).map(c => cardHTML(c)).join('')}</div>
       <button class="bigbtn" data-act="closeoverlay">Close</button></div></div>`;
+  } else if (overlay === 'library') {
+    html += `<div class="modal"><div class="panel" style="max-width:1120px">
+      <h2 class="head">Card Library — all 120 cards</h2>
+      <div class="deckgrid">${CARDS.map(c => cardHTML({ name: c.name, up: false })).join('')}</div>
+      <button class="bigbtn" data-act="closeoverlay">Close</button></div></div>`;
   } else if (overlay === 'howto') {
     html += `<div class="modal"><div class="panel howto">
       <h2 class="head">How to play</h2>
@@ -610,6 +654,9 @@ app.addEventListener('click', ev => {
   else if (act === 'play') playCard(i);
   else if (act === 'target') { const B = S.battle; if (B && B.selected >= 0 && B.enemies[i].hp > 0) playCard(B.selected, i); }
   else if (act === 'endturn') endTurn();
+  else if (act === 'usepotion') usePotion(i);
+  else if (act === 'buypotion') { const p = S.shop.potion; if (!p.sold && S.gold >= p.price && gainPotion(p.name)) { S.gold -= p.price; p.sold = true; sfx.gold(); } render(); }
+  else if (act === 'library') { overlay = 'library'; render(); }
   else if (act === 'reward') { S.deck.push({ name: S.reward.choices[i], up: false }); log(`Added <b>${S.reward.choices[i]}</b> to your deck.`); S.screen = 'map'; render(); }
   else if (act === 'skipreward') { S.screen = 'map'; render(); }
   else if (act === 'buycard') { const c = S.shop.cards[i]; if (!c.sold && S.gold >= c.price) { S.gold -= c.price; c.sold = true; S.deck.push({ name: c.name, up: false }); sfx.gold(); } render(); }
@@ -649,6 +696,7 @@ function stageShot() {
   if (SHOT === 'title' || !SHOT) { render(); return; }
   newRun(HEROES[1]); // Vexa Emberlyn
   S.floor = 5; S.hp = 51; S.maxhp = 74; S.gold = 213; S.kills = 14;
+  S.potions = ['Ember Draught', 'Mana Elixir', 'Dawnwater'];
   ['Ember Heart','Stone Idol','Mana Crystal','Thorn Circlet','Lucky Clover','Whetstone','Star Chart','Golden Scarab']
     .forEach(r => { if (!S.relics.includes(r)) S.relics.push(r); });
   S.deck.push(...['Inferno Lance','Whirlwind','Deadly Poison','Meteor','Battle Trance','Dragonslayer']

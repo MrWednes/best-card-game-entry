@@ -21,6 +21,9 @@ static file server) and choose one of 8 heroes.
   Pyromancer, Venomancer, Duelist, Cleric, Gambler, Warden, Chronomancer.
 - **40 relics** that bend the rules: extra Energy, Thorns, poison scaling,
   shop discounts, a Phoenix Down, and more.
+- **8 potions** on a 3-slot belt, **19 enemy types** (elites plus a boss that
+  enrages at half health), **9 branching events**, and a browsable
+  120-card library from the title screen.
 - **Branching map**: 11 floors of battles, elites, shops, rests and events,
   ending at the Cinderthrone Usurper.
 - **Boss intents**: every enemy telegraphs its next move — attack, defend,

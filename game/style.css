@@ -212,3 +212,36 @@ h2.head { font-size: 27px; color: var(--gold2); font-variant: small-caps; letter
 .howto li { margin: 6px 0 6px 22px; }
 .kbd { background: #2c1c4a; border: 1px solid var(--gold); border-bottom-width: 3px; border-radius: 5px; padding: 0 7px; font-size: 14px; }
 @media (max-width: 1100px) { .heroes { grid-template-columns: repeat(2, 230px); } h1.title { font-size: 44px; } }
+
+/* ---------- v2: potions, scene, shine ---------- */
+.potions { display: flex; align-items: center; gap: 7px; background: rgba(10,6,18,.8); border: 2px solid rgba(232,179,75,.6); border-radius: 14px; padding: 7px 12px; }
+.potions small { color: var(--muted); letter-spacing: 1px; text-transform: uppercase; font-size: 10px; writing-mode: vertical-rl; }
+.potion {
+  width: 42px; height: 42px; border-radius: 50% 50% 46% 46%; display: grid; place-items: center; font-size: 19px;
+  background: radial-gradient(circle at 35% 28%, rgba(255,255,255,.55), transparent 55%), var(--pc, #555);
+  border: 2.5px solid #fff3c4; color: #fff; text-shadow: 0 1px 3px #000; cursor: pointer;
+}
+.potion:hover { transform: scale(1.14) rotate(-4deg); }
+.potion.empty { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.22); color: rgba(255,255,255,.3); cursor: default; }
+.table::before {
+  content: '♚'; position: absolute; left: 50%; top: 34%; transform: translate(-50%,-50%);
+  font-size: 340px; color: rgba(255,209,102,.07); pointer-events: none; line-height: 1;
+}
+.table::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(220px 160px at 4% 12%, rgba(255,140,40,.34), transparent 70%),
+    radial-gradient(220px 160px at 96% 12%, rgba(255,140,40,.34), transparent 70%);
+  animation: torch 2.6s ease-in-out infinite alternate;
+}
+@keyframes torch { from { opacity: .65; } to { opacity: 1; } }
+.card::after {
+  content: ''; position: absolute; inset: 0; border-radius: 11px; pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.38) 48%, transparent 62%);
+  background-size: 250% 100%; background-position: 120% 0; transition: background-position .55s;
+}
+.card:hover::after { background-position: -30% 0; }
+.intent { box-shadow: 0 3px 8px rgba(0,0,0,.5); letter-spacing: .4px; }
+.enemy .portrait { position: relative; }
+.enemy .portrait::after { content: ''; position: absolute; inset: -11px; border-radius: 50%; border: 2px dashed rgba(255,209,102,.4); animation: spin 26s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

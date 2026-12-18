@@ -221,6 +221,11 @@ export const ENEMIES = [
   E('Venom Matriarch','♝','#57cc99',58,[{k:'poison',v:4},{k:'atk',v:9,hits:2},{k:'buff',v:2}],'elite'),
   E('Obsidian Sentinel','♜','#adb5bd',78,[{k:'atk',v:15},{k:'def',v:18},{k:'atk',v:8,hits:2}],'elite'),
   E('Storm Herald','★','#c77dff',64,[{k:'atk',v:7,hits:3},{k:'debuff',v:2},{k:'buff',v:3},{k:'atk',v:16}],'elite'),
+  E('Ashen Duelist','♟','#e8b34b',40,[{k:'atk',v:6,hits:2},{k:'def',v:9},{k:'atk',v:13}],'normal'),
+  E('Ember Witch','♥','#ff7a59',36,[{k:'atk',v:9},{k:'buff',v:2},{k:'poison',v:3}],'normal'),
+  E('Thorn Golem','♣','#57cc99',62,[{k:'atk',v:13},{k:'def',v:14},{k:'debuff',v:1}],'normal'),
+  E('Star Revenant','★','#c77dff',42,[{k:'atk',v:8,hits:2},{k:'debuff',v:2},{k:'def',v:11}],'normal'),
+  E('Gilded Executioner','♛','#ffd166',72,[{k:'atk',v:17},{k:'buff',v:3},{k:'atk',v:9,hits:2}],'elite'),
   E('The Cinderthrone Usurper','♚','#ff595e',185,[{k:'atk',v:14},{k:'atk',v:7,hits:3},{k:'buff',v:3},{k:'def',v:20},{k:'debuff',v:2},{k:'atk',v:20}],'boss'),
 ];
 
@@ -237,6 +242,26 @@ export const EVENTS = [
     choices:[{label:'Accept the card (gain a rare card)', fx:{rareCard:1}},{label:'Drink deep (heal 12, +4 Max HP)', fx:{heal:12,maxHp:4}}] },
   { title:'The Wandering Smith', text:'“I forge for coin or for courage. Your pick.”',
     choices:[{label:'Pay 50 gold: upgrade 2 cards', fx:{gold:-50,upgradeCard:2}},{label:'Test of courage (-6 HP, gain a relic)', fx:{self:6,relic:1}},{label:'Move on', fx:{}}] },
+  { title:'Alchemist’s Cart', text:'Bottles clink in rainbow rows. “First taste is free, hero.”',
+    choices:[{label:'Take a potion (random)', fx:{potion:1}},{label:'Buy two potions (40 gold)', fx:{gold:-40,potion:2}},{label:'No thanks', fx:{}}] },
+  { title:'The Sleeping Dragon', text:'A small dragon snores atop a hoard. Its tail twitches near a rare card.',
+    choices:[{label:'Sneak the card (gain a rare card, 50% wake: -12 HP)', fx:{rareCard:1,gambleHurt:12}},{label:'Take loose coins (+45 gold)', fx:{gold:45}},{label:'Back away slowly', fx:{}}] },
+  { title:'Mirror of Possible Selves', text:'Eight reflections, eight heroes. One of them is stronger than you.',
+    choices:[{label:'Spar with yourself (-7 HP, upgrade 2 cards)', fx:{self:7,upgradeCard:2}},{label:'Study the mirror (heal 10, +3 Max HP)', fx:{heal:10,maxHp:3}}] },
 ];
+
+// Potions: single-use battle items, belt holds 3.
+const P = (name, glyph, color, text, fx) => ({ name, glyph, color, text, fx });
+export const POTIONS = [
+  P('Ember Draught','♥','#ff7a59','Deal 14 damage to ALL enemies.',{aoeDmg:14}),
+  P('Stone Skin Tonic','◆','#adb5bd','Gain 18 Block.',{block:18}),
+  P('Swiftwind Phial','➤','#4cc9f0','Draw 3 cards.',{draw:3}),
+  P('Mana Elixir','✦','#b388ff','Gain 2 Energy.',{energy:2}),
+  P('Giant Strength Brew','♠','#e8b34b','Gain 3 Strength.',{str:3}),
+  P('Venom Flask','♣','#7fd069','Apply 7 Poison to ALL enemies.',{aoePoison:7}),
+  P('Dawnwater','♥','#ffd166','Heal 16 HP.',{heal:16}),
+  P('Thorn Oil','♣','#95d5b2','Gain 6 Thorns.',{thorns:6}),
+];
+export const potionByName = Object.fromEntries(POTIONS.map(p => [p.name, p]));
 
 export const cardByName = Object.fromEntries(CARDS.map(c => [c.name, c]));
